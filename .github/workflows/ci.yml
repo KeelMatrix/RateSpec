@@ -40,4 +40,6 @@ jobs:
 
       - name: Run repository validation
         shell: pwsh
-        run: ./scripts/Validate-Local.ps1
+        run: |
+          ./build/Assert-TelemetryDisabled.ps1
+          ./scripts/Validate-Local.ps1

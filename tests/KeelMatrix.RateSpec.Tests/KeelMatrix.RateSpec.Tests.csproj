@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../../build/OfflineTelemetry.cs" Link="OfflineTelemetry.cs" />
     <ProjectReference Include="../../src/KeelMatrix.RateSpec/KeelMatrix.RateSpec.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

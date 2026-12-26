@@ -11,13 +11,31 @@ This guide covers local validation for the `KeelMatrix.RateSpec` repository.
 
 ## Validation
 
+Run all behavior tests or a single test directly from a clean checkout. Neither command needs a local package or
+telemetry settings in the calling shell.
+
+```powershell
+dotnet test
+dotnet test --filter FullyQualifiedName~Fixed_window_accepts_initial_burst_then_rejects
+```
+
+The solution contains the library and tests. The package consumer builds separately after packing so a solution
+restore never needs an existing artifact. Both validation hosts compile `build/OfflineTelemetry.cs`. At startup it
+sets `KEELMATRIX_NO_TELEMETRY=1` for that process and verifies that the shared client recognizes the setting before
+any verification. These hosts use in-memory HTTP handlers and direct default proxy traffic to a closed loopback port.
+This setup is excluded from the library.
+
 From the repository root, run the canonical full local gate:
 
 ```powershell
 pwsh -NoProfile -File ./scripts/Validate-Local.ps1
 ```
 
-The script stops on the first failed native command, disables telemetry for its execution, and reports command durations.
+The script disables telemetry for its children, stops at the first failure, reports command durations and restores
+the caller's settings on success or failure. Both workflows check the effective setting before invoking the script,
+so its local defaults cannot hide a workflow error. `build/Assert-TelemetryDisabled.ps1` also runs before each
+validation command and before publication. It requires the literal value `1` and rejects the unsupported
+`KEELMATRIX_TELEMETRY` variable.
 It restores/builds/tests the library and tests in Release, verifies formatting, runs repository and validator regressions,
 checks website discovery metadata, packs the exact artifact pair, validates both archives, performs a real direct/transitive vulnerability audit, and
 restores/builds/runs the isolated package consumer. Both CI and the tag-triggered release workflow use this entry point.
@@ -33,7 +51,6 @@ pwsh -NoProfile -File ./scripts/Validate-Local.ps1 -Phase Test
 pwsh -NoProfile -File ./scripts/Validate-Local.ps1 -Phase Package
 ```
 
-For one behavior test, set `KEELMATRIX_NO_TELEMETRY=1` and run `dotnet test` with the appropriate filter.
 `Test` restores/builds/tests and checks formatting and repository guards. `Package` restores the shipping project,
 packs and validates both artifacts, audits dependencies, and runs the consumer. `All` (the default) performs both phases.
 A final full gate is required after focused changes settle.

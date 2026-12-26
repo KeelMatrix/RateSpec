@@ -6,13 +6,16 @@ $oldTemp = $env:TEMP
 $oldExitCode = $global:LASTEXITCODE
 $oldTelemetry = $env:KEELMATRIX_NO_TELEMETRY
 $oldCliTelemetry = $env:DOTNET_CLI_TELEMETRY_OPTOUT
-$localValidationState = [pscustomobject]@{ Calls = [Collections.Generic.List[string]]::new(); FailAt = 0 }
+$localValidationState = [pscustomobject]@{ Calls = [Collections.Generic.List[string]]::new(); FailAt = 0; OverrideAt = 0 }
 
 function Invoke-Stub {
     if ($env:KEELMATRIX_NO_TELEMETRY -ne '1' -or $env:DOTNET_CLI_TELEMETRY_OPTOUT -ne '1') {
         throw 'Validation must suppress telemetry for every native command.'
     }
     $localValidationState.Calls.Add(($args -join ' '))
+    if ($localValidationState.Calls.Count -eq $localValidationState.OverrideAt) {
+        $env:KEELMATRIX_NO_TELEMETRY = '0'
+    }
     $global:LASTEXITCODE = if ($localValidationState.Calls.Count -eq $localValidationState.FailAt) { 23 } else { 0 }
 }
 function dotnet {
@@ -54,6 +57,26 @@ try {
             throw "Local validation continued after native failure at $localValidationState.FailAt (calls=$($localValidationState.Calls.Count))."
         }
         if ($env:KEELMATRIX_NO_TELEMETRY -ne '0' -or $env:DOTNET_CLI_TELEMETRY_OPTOUT -ne '0') { throw 'Failed validation did not restore caller telemetry settings.' }
+    }
+    $localValidationState.FailAt = 0
+    foreach ($phase in @('All', 'Test', 'Package')) {
+        $env:KEELMATRIX_NO_TELEMETRY = $null
+        $env:DOTNET_CLI_TELEMETRY_OPTOUT = $null
+        $localValidationState.Calls.Clear()
+        & $validator -RepositoryRoot $testRoot -Phase $phase 6>&1 | Out-Null
+        if ($null -ne $env:KEELMATRIX_NO_TELEMETRY -or $null -ne $env:DOTNET_CLI_TELEMETRY_OPTOUT) {
+            throw "$phase left telemetry settings in a clean caller."
+        }
+        $localValidationState.OverrideAt = 1
+        $localValidationState.Calls.Clear()
+        $failed = $false
+        try { & $validator -RepositoryRoot $testRoot -Phase $phase 6>&1 | Out-Null }
+        catch { $failed = $_.Exception.Message -like '*KEELMATRIX_NO_TELEMETRY*' }
+        if (-not $failed -or $localValidationState.Calls.Count -ne 1 -or
+            $null -ne $env:KEELMATRIX_NO_TELEMETRY -or $null -ne $env:DOTNET_CLI_TELEMETRY_OPTOUT) {
+            throw "$phase did not stop on an override before the next command and restore a clean caller."
+        }
+        $localValidationState.OverrideAt = 0
     }
     foreach ($metadata in @('<Project><PropertyGroup /></Project>', '<Project><PropertyGroup><Version /></PropertyGroup></Project>',
             '<Project><PropertyGroup><Version>0.1.0</Version></PropertyGroup><PropertyGroup><Version>0.2.0</Version></PropertyGroup></Project>',

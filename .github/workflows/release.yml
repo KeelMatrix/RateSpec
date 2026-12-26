@@ -36,16 +36,20 @@ jobs:
       - name: Validate release metadata
         shell: pwsh
         run: |
+          ./build/Assert-TelemetryDisabled.ps1
           & pwsh ./scripts/Validate-Release.ps1 -Tag $env:RELEASE_TAG
           if ($LASTEXITCODE -ne 0) { throw 'Release metadata validation failed.' }
 
       - name: Run repository validation
         shell: pwsh
-        run: ./scripts/Validate-Local.ps1
+        run: |
+          ./build/Assert-TelemetryDisabled.ps1
+          ./scripts/Validate-Local.ps1
 
       - name: Inspect exact release artifact set
         shell: pwsh
         run: |
+          ./build/Assert-TelemetryDisabled.ps1
           $ErrorActionPreference = 'Stop'
           $version = $env:RELEASE_TAG.Substring(1)
           $expected = @("KeelMatrix.RateSpec.$version.nupkg", "KeelMatrix.RateSpec.$version.snupkg")
@@ -67,6 +71,7 @@ jobs:
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: |
+          ./build/Assert-TelemetryDisabled.ps1
           $version = $env:RELEASE_TAG.Substring(1)
           dotnet nuget push "artifacts/package/KeelMatrix.RateSpec.$version.nupkg" --no-symbols --api-key $env:NUGET_API_KEY --source https://api.nuget.org/v3/index.json
           if ($LASTEXITCODE -ne 0) { throw 'Package publication failed.' }

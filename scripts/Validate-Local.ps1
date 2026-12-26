@@ -11,6 +11,7 @@ $ErrorActionPreference = 'Stop'
 
 function Invoke-Checked {
     param([string] $Command, [object[]] $Arguments)
+    & (Join-Path $PSScriptRoot '../build/Assert-TelemetryDisabled.ps1')
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $global:LASTEXITCODE = 0
     & $Command @Arguments
@@ -25,13 +26,14 @@ Push-Location $RepositoryRoot
 try {
     $env:KEELMATRIX_NO_TELEMETRY = '1'
     $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+    $solution = 'KeelMatrix.RateSpec.sln'
     $tests = 'tests/KeelMatrix.RateSpec.Tests/KeelMatrix.RateSpec.Tests.csproj'
     $shipping = 'src/KeelMatrix.RateSpec/KeelMatrix.RateSpec.csproj'
     Invoke-Checked Invoke-NestedPwsh @('-NoProfile', '-File', './scripts/Validate-WebsiteMetadata.ps1')
     if ($Phase -in @('All', 'Test')) {
-        Invoke-Checked dotnet @('restore', $tests, '--configfile', 'NuGet.config', '--packages', 'artifacts/test-packages')
-        Invoke-Checked dotnet @('build', $tests, '-c', 'Release', '--no-restore')
-        Invoke-Checked dotnet @('test', $tests, '-c', 'Release', '--no-build', '--no-restore')
+        Invoke-Checked dotnet @('restore', $solution, '--configfile', 'NuGet.config', '--packages', 'artifacts/test-packages')
+        Invoke-Checked dotnet @('build', $solution, '-c', 'Release', '--no-restore')
+        Invoke-Checked dotnet @('test', $solution, '-c', 'Release', '--no-build', '--no-restore')
         foreach ($project in @($shipping, $tests)) {
             Invoke-Checked dotnet @('format', $project, '--verify-no-changes', '--no-restore')
         }

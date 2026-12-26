@@ -1,7 +1,8 @@
 # RateSpec Package Consumer Smoke
 
 This project verifies the built `KeelMatrix.RateSpec` package through `PackageReference` and an in-memory test host.
-It does not reference the shipping project.
+It builds separately from the solution after packing and does not reference the shipping project.
+The smoke process disables telemetry at startup, including when launched directly.
 
 Install PowerShell 7 and the .NET 8 SDK, then run from the repository root:
 
